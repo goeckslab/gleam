@@ -15,6 +15,7 @@
         <include path="pycaret_classification.py" />
         <include path="pycaret_regression.py" />
         <include path="pycaret_train.py" />
+        <include path="tuning.py" />
         <include path="utils.py" />
     </required_files>
     <command>
