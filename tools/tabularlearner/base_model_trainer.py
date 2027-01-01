@@ -24,6 +24,7 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
+from tuning import build_tune_kwargs, tuning_outcome
 from utils import (
     add_hr_to_html,
     add_plot_to_html,
@@ -94,6 +95,7 @@ class BaseModelTrainer:
         self.best_model = None
         self.results = None
         self.tuning_results = None
+        self.tuning_info = None
         self.features_name = None
         self.plot_feature_names = None
         self.plots = {}
@@ -863,9 +865,24 @@ class BaseModelTrainer:
             self._best_model_metric_used = getattr(self.exp, "_fold_metric", None)
         self.results = self.exp.pull()
         if getattr(self, "tune_model", False):
-            LOG.info("Tuning hyperparameters of the best model")
-            self.best_model = self.exp.tune_model(self.best_model)
+            tune = build_tune_kwargs(
+                self.best_model,
+                n_iter=getattr(self, "tuning_n_iter", None) or 10,
+                search_space=getattr(self, "tuning_search_space", None) or "pycaret",
+                search_algorithm=getattr(self, "tuning_search_algorithm", None) or "random",
+                custom_grid=getattr(self, "tuning_custom_grid", None),
+            )
+            self.tuning_info = dict(tune["info"])
+            LOG.info(
+                "Tuning hyperparameters of the best model: %s", self.tuning_info
+            )
+            untuned_model = self.best_model
+            self.best_model = self.exp.tune_model(self.best_model, **tune["kwargs"])
             self.tuning_results = self.exp.pull()
+            self.tuning_info["Tuning Outcome"] = tuning_outcome(
+                untuned_model, self.best_model
+            )
+            LOG.info(self.tuning_info["Tuning Outcome"])
 
         if self.task_type == "classification":
             self.results.rename(columns={"AUC": "ROC-AUC"}, inplace=True)
@@ -883,6 +900,19 @@ class BaseModelTrainer:
                 columns={"PR-AUC-Weighted": "PR-AUC"}, inplace=True
             )
             self._replace_test_pr_auc()
+
+    def _tuning_info_html(self):
+        """Table of how the tune step searched and whether it kept the result."""
+        if not self.tuning_info:
+            return ""
+        info_df = pd.DataFrame(
+            list(self.tuning_info.items()), columns=["Setting", "Value"]
+        )
+        return (
+            '<div class="table-wrapper">'
+            + info_df.to_html(index=False, escape=True, classes="table")
+            + "</div>"
+        )
 
     def _collect_test_results_from_pycaret(self):
         """
@@ -2665,6 +2695,7 @@ class BaseModelTrainer:
             )
             summary_html += (
                 f"<h2>{best_model_name}: Tuning Summary</h2>"
+                + self._tuning_info_html()
                 + '<div class="table-wrapper">'
                 + tuning_df.to_html(index=False, classes="table sortable")
                 + "</div>"
