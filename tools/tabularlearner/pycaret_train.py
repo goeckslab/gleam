@@ -1,6 +1,7 @@
 import argparse
 import logging
 import os
+from pathlib import Path
 
 from pycaret_classification import ClassificationModelTrainer
 from pycaret_regression import RegressionModelTrainer
@@ -104,6 +105,31 @@ def main():
         help="Tune the best model hyperparameters after training",
     )
     parser.add_argument(
+        "--tuning_n_iter",
+        type=int,
+        default=10,
+        help="Candidates tried by random search when tuning (default 10)",
+    )
+    parser.add_argument(
+        "--tuning_search_space",
+        choices=["pycaret", "log_regularization", "custom"],
+        default="pycaret",
+        help="Hyperparameter search space used when tuning",
+    )
+    parser.add_argument(
+        "--tuning_search_algorithm",
+        choices=["random", "grid"],
+        default="random",
+        help="Random search (n_iter candidates) or the full grid",
+    )
+    parser.add_argument(
+        "--tuning_custom_grid_file",
+        type=str,
+        default=None,
+        help="File holding a JSON object of hyperparameter lists "
+        "(used with --tuning_search_space custom)",
+    )
+    parser.add_argument(
         "--test_file",
         type=str,
         default=None,
@@ -190,6 +216,14 @@ def main():
         "feature_ratio": args.feature_ratio,
         "fix_imbalance": args.fix_imbalance,
         "tune_model": args.tune_model,
+        "tuning_n_iter": args.tuning_n_iter,
+        "tuning_search_space": args.tuning_search_space,
+        "tuning_search_algorithm": args.tuning_search_algorithm,
+        "tuning_custom_grid": (
+            Path(args.tuning_custom_grid_file).read_text()
+            if args.tuning_custom_grid_file
+            else None
+        ),
         "n_jobs": n_jobs,
         "probability_threshold": args.probability_threshold,
         "threshold_mode": args.threshold_mode,
