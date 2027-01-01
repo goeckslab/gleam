@@ -286,20 +286,20 @@ $model_hyperparameter_configuration.tuning_options.search_space.custom_grid
     </outputs>
     <tests>
         <test>
-            <param name="input_file" value="pcr.tsv"/>
-            <param name="target_feature" value="11"/> 
-            <param name="model_selection|model_type" value="classification"/>
-            <param name="model_selection|best_model_metric" value="F1"/>
-            <param name="random_seed" value="42"/>
-            <param name="train_size" value="0.8"/>
-            <param name="normalize" value="true"/>
-            <param name="feature_selection" value="true"/>
-            <param name="cross_validation|enable_cross_validation" value="true"/>
-            <param name="cross_validation|cross_validation_folds" value="5"/>
-            <param name="remove_outliers" value="true"/>
-            <param name="remove_multicollinearity" value="true"/>
-            <param name="binary_threshold_policy|mode" value="manual" />
-            <param name="binary_threshold_policy|probability_threshold" value="0.4" />
+            <param name="data_configuration|input_file" value="pcr.tsv"/>
+            <param name="data_configuration|target_feature" value="11"/> 
+            <param name="model_hyperparameter_configuration|model_selection|model_type" value="classification"/>
+            <param name="model_hyperparameter_configuration|model_selection|best_model_metric" value="F1"/>
+            <param name="customize_defaults_section|random_seed" value="42"/>
+            <param name="customize_defaults_section|train_size" value="0.8"/>
+            <param name="customize_defaults_section|normalize" value="true"/>
+            <param name="customize_defaults_section|feature_selection" value="true"/>
+            <param name="customize_defaults_section|cross_validation|enable_cross_validation" value="true"/>
+            <param name="customize_defaults_section|cross_validation|cross_validation_folds" value="5"/>
+            <param name="customize_defaults_section|remove_outliers" value="true"/>
+            <param name="customize_defaults_section|remove_multicollinearity" value="true"/>
+            <param name="customize_defaults_section|binary_threshold_policy|mode" value="manual" />
+            <param name="customize_defaults_section|binary_threshold_policy|probability_threshold" value="0.4" />
             <output name="model" file="expected_model_classification_customized.h5" compare="sim_size"/>
             <output name="comparison_result">
                 <assert_contents>
@@ -324,18 +324,18 @@ $model_hyperparameter_configuration.tuning_options.search_space.custom_grid
             <output name="best_model_csv" value="expected_best_model_classification_customized.csv" />
         </test>
         <test>
-            <param name="input_file" value="pcr.tsv"/>
-            <param name="target_feature" value="11"/> 
-            <param name="model_selection|model_type" value="classification"/>
-            <param name="random_seed" value="42"/>
-            <param name="train_size" value="0.8"/>
-            <param name="normalize" value="true"/>
-            <param name="feature_selection" value="true"/>
-            <param name="cross_validation|enable_cross_validation" value="false"/>
-            <param name="remove_outliers" value="true"/>
-            <param name="remove_multicollinearity" value="true"/>
-            <param name="binary_threshold_policy|mode" value="manual" />
-            <param name="binary_threshold_policy|probability_threshold" value="0.6" />
+            <param name="data_configuration|input_file" value="pcr.tsv"/>
+            <param name="data_configuration|target_feature" value="11"/> 
+            <param name="model_hyperparameter_configuration|model_selection|model_type" value="classification"/>
+            <param name="customize_defaults_section|random_seed" value="42"/>
+            <param name="customize_defaults_section|train_size" value="0.8"/>
+            <param name="customize_defaults_section|normalize" value="true"/>
+            <param name="customize_defaults_section|feature_selection" value="true"/>
+            <param name="customize_defaults_section|cross_validation|enable_cross_validation" value="false"/>
+            <param name="customize_defaults_section|remove_outliers" value="true"/>
+            <param name="customize_defaults_section|remove_multicollinearity" value="true"/>
+            <param name="customize_defaults_section|binary_threshold_policy|mode" value="manual" />
+            <param name="customize_defaults_section|binary_threshold_policy|probability_threshold" value="0.6" />
             <output name="model" file="expected_model_classification_customized_cross_off.h5" compare="sim_size"/>
             <output name="comparison_result">
                 <assert_contents>
@@ -349,15 +349,15 @@ $model_hyperparameter_configuration.tuning_options.search_space.custom_grid
             <output name="best_model_csv" value="expected_best_model_classification_customized_cross_off.csv" />
         </test>
         <test>
-            <param name="input_file" value="pcr.tsv"/>
-            <param name="target_feature" value="11"/> 
-            <param name="model_selection|model_type" value="classification"/>
-            <param name="model_selection|classification_models" value="lightgbm"/>
-            <param name="random_seed" value="42"/>
-            <param name="cross_validation|enable_cross_validation" value="false"/>
-            <param name="tune_model" value="true"/>
-            <param name="binary_threshold_policy|mode" value="manual" />
-            <param name="binary_threshold_policy|probability_threshold" value="0.5" />
+            <param name="data_configuration|input_file" value="pcr.tsv"/>
+            <param name="data_configuration|target_feature" value="11"/> 
+            <param name="model_hyperparameter_configuration|model_selection|model_type" value="classification"/>
+            <param name="model_hyperparameter_configuration|model_selection|classification_models" value="lightgbm"/>
+            <param name="customize_defaults_section|random_seed" value="42"/>
+            <param name="customize_defaults_section|cross_validation|enable_cross_validation" value="false"/>
+            <param name="model_hyperparameter_configuration|tune_model" value="true"/>
+            <param name="customize_defaults_section|binary_threshold_policy|mode" value="manual" />
+            <param name="customize_defaults_section|binary_threshold_policy|probability_threshold" value="0.5" />
             <output name="model" file="expected_model_classification.h5" compare="sim_size"/>
             <output name="comparison_result"> 
                 <assert_contents>
@@ -377,14 +377,14 @@ $model_hyperparameter_configuration.tuning_options.search_space.custom_grid
             </output>
         </test>
         <test>
-            <param name="input_file" value="pcr.tsv"/>
-            <param name="target_feature" value="11"/> 
-            <param name="model_selection|model_type" value="classification"/>
-            <param name="model_selection|classification_models" value="lightgbm"/>
-            <param name="random_seed" value="42"/>
-            <param name="cross_validation|enable_cross_validation" value="false"/>
-            <param name="binary_threshold_policy|mode" value="manual" />
-            <param name="binary_threshold_policy|probability_threshold" value="0.5" />
+            <param name="data_configuration|input_file" value="pcr.tsv"/>
+            <param name="data_configuration|target_feature" value="11"/> 
+            <param name="model_hyperparameter_configuration|model_selection|model_type" value="classification"/>
+            <param name="model_hyperparameter_configuration|model_selection|classification_models" value="lightgbm"/>
+            <param name="customize_defaults_section|random_seed" value="42"/>
+            <param name="customize_defaults_section|cross_validation|enable_cross_validation" value="false"/>
+            <param name="customize_defaults_section|binary_threshold_policy|mode" value="manual" />
+            <param name="customize_defaults_section|binary_threshold_policy|probability_threshold" value="0.5" />
             <output name="model" file="expected_model_classification.h5" compare="sim_size"/>
             <output name="comparison_result"> 
                 <assert_contents>
@@ -403,13 +403,13 @@ $model_hyperparameter_configuration.tuning_options.search_space.custom_grid
             </output>
         </test>
         <test>
-            <param name="input_file" value="auto-mpg.tsv"/>
-            <param name="target_feature" value="1"/> 
-            <param name="model_selection|model_type" value="regression"/>
-            <param name="model_selection|regression_models" value="gbr"/>
-            <param name="model_selection|best_model_metric" value="RMSE"/>
-            <param name="random_seed" value="42"/>
-            <param name="cross_validation|enable_cross_validation" value="false"/>
+            <param name="data_configuration|input_file" value="auto-mpg.tsv"/>
+            <param name="data_configuration|target_feature" value="1"/> 
+            <param name="model_hyperparameter_configuration|model_selection|model_type" value="regression"/>
+            <param name="model_hyperparameter_configuration|model_selection|regression_models" value="gbr"/>
+            <param name="model_hyperparameter_configuration|model_selection|best_model_metric" value="RMSE"/>
+            <param name="customize_defaults_section|random_seed" value="42"/>
+            <param name="customize_defaults_section|cross_validation|enable_cross_validation" value="false"/>
             <output name="model" file="expected_model_regression.h5" compare="sim_size" />
             <output name="comparison_result">
                 <assert_contents>
@@ -427,15 +427,15 @@ $model_hyperparameter_configuration.tuning_options.search_space.custom_grid
             <output name="best_model_csv" value="expected_best_model_regression.csv" />
         </test>
         <test expect_num_outputs="3">
-            <param name="input_file" value="auto-mpg.tsv"/>
-            <param name="target_feature" value="1"/>
-            <param name="model_selection|model_type" value="regression"/>
-            <param name="model_selection|regression_models" value="en"/>
-            <param name="random_seed" value="42"/>
-            <param name="cross_validation|enable_cross_validation" value="false"/>
-            <param name="tune_model" value="true"/>
-            <param name="tuning_options|search_algorithm" value="grid"/>
-            <param name="tuning_options|search_space|space" value="log_regularization"/>
+            <param name="data_configuration|input_file" value="auto-mpg.tsv"/>
+            <param name="data_configuration|target_feature" value="1"/>
+            <param name="model_hyperparameter_configuration|model_selection|model_type" value="regression"/>
+            <param name="model_hyperparameter_configuration|model_selection|regression_models" value="en"/>
+            <param name="customize_defaults_section|random_seed" value="42"/>
+            <param name="customize_defaults_section|cross_validation|enable_cross_validation" value="false"/>
+            <param name="model_hyperparameter_configuration|tune_model" value="true"/>
+            <param name="model_hyperparameter_configuration|tuning_options|search_algorithm" value="grid"/>
+            <param name="model_hyperparameter_configuration|tuning_options|search_space|space" value="log_regularization"/>
             <output name="comparison_result">
                 <assert_contents>
                     <has_text text="Tuning Summary" />
@@ -448,16 +448,16 @@ $model_hyperparameter_configuration.tuning_options.search_space.custom_grid
             </output>
         </test>
         <test expect_num_outputs="3">
-            <param name="input_file" value="auto-mpg.tsv"/>
-            <param name="target_feature" value="1"/>
-            <param name="model_selection|model_type" value="regression"/>
-            <param name="model_selection|regression_models" value="lasso"/>
-            <param name="random_seed" value="42"/>
-            <param name="cross_validation|enable_cross_validation" value="false"/>
-            <param name="tune_model" value="true"/>
-            <param name="tuning_options|n_iter" value="3"/>
-            <param name="tuning_options|search_space|space" value="custom"/>
-            <param name="tuning_options|search_space|custom_grid" value='{"alpha": [0.001, 0.01, 0.1, 1.0]}'/>
+            <param name="data_configuration|input_file" value="auto-mpg.tsv"/>
+            <param name="data_configuration|target_feature" value="1"/>
+            <param name="model_hyperparameter_configuration|model_selection|model_type" value="regression"/>
+            <param name="model_hyperparameter_configuration|model_selection|regression_models" value="lasso"/>
+            <param name="customize_defaults_section|random_seed" value="42"/>
+            <param name="customize_defaults_section|cross_validation|enable_cross_validation" value="false"/>
+            <param name="model_hyperparameter_configuration|tune_model" value="true"/>
+            <param name="model_hyperparameter_configuration|tuning_options|n_iter" value="3"/>
+            <param name="model_hyperparameter_configuration|tuning_options|search_space|space" value="custom"/>
+            <param name="model_hyperparameter_configuration|tuning_options|search_space|custom_grid" value='{"alpha": [0.001, 0.01, 0.1, 1.0]}'/>
             <output name="comparison_result">
                 <assert_contents>
                     <has_text text="Tuning Search Space" />
