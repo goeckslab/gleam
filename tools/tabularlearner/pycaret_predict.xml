@@ -6,6 +6,7 @@
     <expand macro="python_requirements" />
     <required_files>
         <include path="classification_metrics.py" />
+        <include path="model_io.py" />
         <include path="pycaret_predict.py" />
         <include path="utils.py" />
     </required_files>
@@ -35,7 +36,7 @@
     </outputs>
     <tests>
         <test expect_num_outputs="2">
-            <param name="input_model" value="expected_model_classification.h5" />
+            <param name="input_model" value="legacy_model_classification.h5" />
             <param name="input_dataset" value="pcr.tsv" />
             <param name="model_type" value="classification" />
             <param name="target_feature" value="11" />
@@ -48,7 +49,7 @@
             </output>
         </test>
         <test expect_num_outputs="2">
-            <param name="input_model" value="expected_model_regression.h5" />
+            <param name="input_model" value="legacy_model_regression.h5" />
             <param name="input_dataset" value="auto-mpg.tsv" />
             <param name="model_type" value="regression" />
             <param name="target_feature" value="1" />
@@ -60,9 +61,45 @@
                 </assert_contents>
             </output>
         </test>
+        <test expect_num_outputs="2">
+            <!-- Tabular Learner >= 0.1.7 model file: saved pipeline, no new setup() -->
+            <param name="input_model" value="expected_model_regression.h5" />
+            <param name="input_dataset" value="auto-mpg.tsv" />
+            <param name="model_type" value="regression" />
+            <param name="target_feature" value="1" />
+            <output name="prediction">
+                <assert_contents>
+                    <has_n_columns n="9" sep="," />
+                    <has_text text="prediction_label" />
+                    <has_text text="MPG,Cylinders" />
+                </assert_contents>
+            </output>
+            <output name="report">
+                <assert_contents>
+                    <has_text text="Metrics" />
+                    <not_has_text text="NOT applied" />
+                </assert_contents>
+            </output>
+        </test>
+        <test expect_num_outputs="1">
+            <!-- No target selected: all training features used, other columns passed through -->
+            <param name="input_model" value="expected_model_regression.h5" />
+            <param name="input_dataset" value="auto-mpg.tsv" />
+            <param name="model_type" value="regression" />
+            <output name="prediction">
+                <assert_contents>
+                    <has_n_columns n="9" sep="," />
+                    <has_text text="MPG,Cylinders,Displacement,Horsepower,Weight,Acceleration,ModelYear,Origin,prediction_label" />
+                </assert_contents>
+            </output>
+        </test>
     </tests>
     <help>
         This tool uses PyCaret to evaluate a machine learning model or do prediction.
+
+        Models from Tabular Learner 0.1.7 or later carry the full training pipeline (preprocessing such as imputation, encoding and normalization, plus the model), which is applied to the input exactly as in training. Column names are renamed as in training ('.' becomes '_'), the training feature columns are selected, and any other columns (for example sample IDs) are copied to the predictions. If a training feature is missing, the tool stops and lists it.
+
+        Models from older Tabular Learner versions hold only the fitted estimator: training-time preprocessing is not applied and the report says so. Retrain with Tabular Learner 0.1.7 or later for exact predictions.
 
         **Outputs**:
 

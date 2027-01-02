@@ -12,6 +12,7 @@
         <include path="explainability_limits.py" />
         <include path="feature_help_modal.py" />
         <include path="feature_importance.py" />
+        <include path="model_io.py" />
         <include path="pycaret_classification.py" />
         <include path="pycaret_regression.py" />
         <include path="pycaret_train.py" />
@@ -301,7 +302,12 @@ $model_hyperparameter_configuration.tuning_options.search_space.custom_grid
             <param name="customize_defaults_section|remove_multicollinearity" value="true"/>
             <param name="customize_defaults_section|binary_threshold_policy|mode" value="manual" />
             <param name="customize_defaults_section|binary_threshold_policy|probability_threshold" value="0.4" />
-            <output name="model" file="expected_model_classification_customized.h5" compare="sim_size"/>
+            <output name="model">
+                <assert_contents>
+                    <has_h5_keys keys="model,pipeline" />
+                    <has_h5_attribute key="format_version" value="2" />
+                </assert_contents>
+            </output>
             <output name="comparison_result">
                 <assert_contents>
                     <has_text text="Validation Summary" />
@@ -337,7 +343,12 @@ $model_hyperparameter_configuration.tuning_options.search_space.custom_grid
             <param name="customize_defaults_section|remove_multicollinearity" value="true"/>
             <param name="customize_defaults_section|binary_threshold_policy|mode" value="manual" />
             <param name="customize_defaults_section|binary_threshold_policy|probability_threshold" value="0.6" />
-            <output name="model" file="expected_model_classification_customized_cross_off.h5" compare="sim_size"/>
+            <output name="model">
+                <assert_contents>
+                    <has_h5_keys keys="model,pipeline" />
+                    <has_h5_attribute key="format_version" value="2" />
+                </assert_contents>
+            </output>
             <output name="comparison_result">
                 <assert_contents>
                     <has_text text="Validation Summary" />
@@ -359,7 +370,12 @@ $model_hyperparameter_configuration.tuning_options.search_space.custom_grid
             <param name="model_hyperparameter_configuration|tune_model" value="true"/>
             <param name="customize_defaults_section|binary_threshold_policy|mode" value="manual" />
             <param name="customize_defaults_section|binary_threshold_policy|probability_threshold" value="0.5" />
-            <output name="model" file="expected_model_classification.h5" compare="sim_size"/>
+            <output name="model">
+                <assert_contents>
+                    <has_h5_keys keys="model,pipeline" />
+                    <has_h5_attribute key="format_version" value="2" />
+                </assert_contents>
+            </output>
             <output name="comparison_result"> 
                 <assert_contents>
                     <has_text text="Validation Summary" />
@@ -386,7 +402,12 @@ $model_hyperparameter_configuration.tuning_options.search_space.custom_grid
             <param name="customize_defaults_section|cross_validation|enable_cross_validation" value="false"/>
             <param name="customize_defaults_section|binary_threshold_policy|mode" value="manual" />
             <param name="customize_defaults_section|binary_threshold_policy|probability_threshold" value="0.5" />
-            <output name="model" file="expected_model_classification.h5" compare="sim_size"/>
+            <output name="model">
+                <assert_contents>
+                    <has_h5_keys keys="model,pipeline" />
+                    <has_h5_attribute key="format_version" value="2" />
+                </assert_contents>
+            </output>
             <output name="comparison_result"> 
                 <assert_contents>
                     <has_text text="Validation Summary" />
@@ -411,7 +432,12 @@ $model_hyperparameter_configuration.tuning_options.search_space.custom_grid
             <param name="model_hyperparameter_configuration|model_selection|best_model_metric" value="RMSE"/>
             <param name="customize_defaults_section|random_seed" value="42"/>
             <param name="customize_defaults_section|cross_validation|enable_cross_validation" value="false"/>
-            <output name="model" file="expected_model_regression.h5" compare="sim_size" />
+            <output name="model">
+                <assert_contents>
+                    <has_h5_keys keys="model,pipeline" />
+                    <has_h5_attribute key="format_version" value="2" />
+                </assert_contents>
+            </output>
             <output name="comparison_result">
                 <assert_contents>
                     <has_text text="Validation Summary" />
