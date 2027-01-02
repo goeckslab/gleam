@@ -1,11 +1,9 @@
 import argparse
 import logging
-import tempfile
 
-import h5py
-import joblib
 import pandas as pd
 from classification_metrics import weighted_ovr_pr_auc as _weighted_ovr_pr_auc
+from model_io import read_model_file, sanitize_column_names, select_features
 from pycaret.classification import ClassificationExperiment
 from pycaret.regression import RegressionExperiment
 from utils import (
@@ -51,22 +49,85 @@ def _add_pr_auc_metric_if_supported(exp):
     return True
 
 
+LEGACY_MODEL_WARNING = (
+    "This model file holds only the fitted estimator (Tabular Learner 0.1.6 "
+    "or earlier). Training-time preprocessing such as normalization, "
+    "outlier or multicollinearity removal is NOT applied to this data; "
+    "retrain with Tabular Learner 0.1.7 or later for exact predictions."
+)
+
+
 class PyCaretModelEvaluator:
+    experiment_class = None
+
     def __init__(self, model_path, task, target):
         self.model_path = model_path
         self.task = task.lower()
-        self.model = self.load_h5_model()
-        self.target = target if target != "None" else None
+        self.loaded = read_model_file(model_path)
+        self.model = self.loaded.model
+        self.target = target if target not in (None, "None", "") else None
+        self.notes = []
+        if not self.loaded.has_pipeline:
+            LOG.warning(LEGACY_MODEL_WARNING)
+            self.notes.append(LEGACY_MODEL_WARNING)
 
-    def load_h5_model(self):
-        """Load a PyCaret model from an HDF5 file."""
-        with h5py.File(self.model_path, 'r') as f:
-            model_bytes = bytes(f['model'][()])
-            with tempfile.NamedTemporaryFile(delete=False) as temp_file:
-                temp_file.write(model_bytes)
-                temp_file.seek(0)
-                loaded_model = joblib.load(temp_file.name)
-        return loaded_model
+    def _target_column(self, data):
+        """Name of the selected target column, or None."""
+        if not self.target:
+            return None
+        return data.columns.to_list()[int(self.target) - 1]
+
+    def _pipeline_inputs(self, data):
+        """Features for the saved pipeline, passthrough columns, target values.
+
+        Columns are renamed as in training, the training features are
+        selected (missing ones raise a clear error), and every other column
+        except the target is passed through to the predictions output.
+        """
+        target_col = self._target_column(data)
+        y = data[target_col] if target_col is not None else None
+        features, others = select_features(
+            data, self.loaded.feature_columns or []
+        )
+        if target_col is not None:
+            others = others.drop(
+                columns=[sanitize_column_names([target_col])[0]],
+                errors="ignore",
+            )
+        return features, others, y
+
+    def _predict_with_pipeline(self, data):
+        features, others, y = self._pipeline_inputs(data)
+        exp = self.experiment_class()
+        preds = exp.predict_model(self.loaded.pipeline, data=features,
+                                  verbose=False)
+        pred_cols = [c for c in preds.columns if c.startswith("prediction_")]
+        out = pd.concat(
+            [others.reset_index(drop=True),
+             features.reset_index(drop=True),
+             preds[pred_cols].reset_index(drop=True)],
+            axis=1,
+        )
+        if y is not None:
+            target_name = self.loaded.target or str(y.name)
+            out.insert(len(others.columns), target_name, y.reset_index(drop=True))
+        return out, features, y
+
+    def _evaluation_experiment(self, features, y, **setup_kwargs):
+        """Experiment over data already transformed by the saved preprocessing.
+
+        setup(preprocess=False) keeps PyCaret from adding its own imputation,
+        encoding or scaling, so metrics and plots see exactly the features
+        the trained estimator saw during training.
+        """
+        transformed = self.loaded.pipeline[:-1].transform(features)
+        target_name = self.loaded.target or str(y.name)
+        frame = transformed.reset_index(drop=True)
+        frame[target_name] = y.reset_index(drop=True)
+        exp = self.experiment_class()
+        exp.setup(frame, target=target_name, test_data=frame, index=False,
+                  preprocess=False, **setup_kwargs)
+        return exp
 
     def evaluate(self, data_path):
         """Evaluate the model using the specified data."""
@@ -74,10 +135,62 @@ class PyCaretModelEvaluator:
 
 
 class ClassificationEvaluator(PyCaretModelEvaluator):
+    experiment_class = ClassificationExperiment
+    plots = ['confusion_matrix', 'auc', 'threshold', 'pr',
+             'error', 'class_report', 'learning', 'calibration',
+             'vc', 'dimension', 'manifold', 'rfe', 'feature',
+             'feature_all']
+
+    def _plot(self, exp, model):
+        plot_paths = {}
+        for plot_name in self.plots:
+            try:
+                if _should_skip_pycaret_plot(plot_name, exp):
+                    LOG.info(
+                        "Skipping PyCaret %s plot for multiclass "
+                        "classification.",
+                        plot_name,
+                    )
+                    continue
+                if plot_name == 'auc' and not exp.is_multiclass:
+                    plot_path = exp.plot_model(model,
+                                               plot=plot_name,
+                                               save=True,
+                                               plot_kwargs={
+                                                   'micro': False,
+                                                   'macro': False,
+                                                   'per_class': False,
+                                                   'binary': True})
+                    plot_paths[plot_name] = plot_path
+                    continue
+
+                plot_path = exp.plot_model(model,
+                                           plot=plot_name, save=True)
+                plot_paths[plot_name] = plot_path
+            except Exception as e:
+                LOG.warning(
+                    "Could not generate optional PyCaret plot %s: %s",
+                    plot_name,
+                    e,
+                )
+                continue
+        return plot_paths
+
     def evaluate(self, data_path):
         metrics = None
         plot_paths = {}
         data = pd.read_csv(data_path, engine='python', sep=None)
+        if self.loaded.has_pipeline:
+            predictions, features, y = self._predict_with_pipeline(data)
+            if y is not None:
+                exp = self._evaluation_experiment(features, y)
+                _add_pr_auc_metric_if_supported(exp)
+                exp.predict_model(self.model)
+                metrics = exp.pull()
+                plot_paths = self._plot(exp, self.model)
+                generate_html_report(plot_paths, metrics, self.notes)
+            return predictions, metrics, plot_paths
+
         if self.target:
             exp = ClassificationExperiment()
             names = data.columns.to_list()
@@ -88,42 +201,8 @@ class ClassificationEvaluator(PyCaretModelEvaluator):
             _add_pr_auc_metric_if_supported(exp)
             predictions = exp.predict_model(self.model)
             metrics = exp.pull()
-            plots = ['confusion_matrix', 'auc', 'threshold', 'pr',
-                     'error', 'class_report', 'learning', 'calibration',
-                     'vc', 'dimension', 'manifold', 'rfe', 'feature',
-                     'feature_all']
-            for plot_name in plots:
-                try:
-                    if _should_skip_pycaret_plot(plot_name, exp):
-                        LOG.info(
-                            "Skipping PyCaret %s plot for multiclass "
-                            "classification.",
-                            plot_name,
-                        )
-                        continue
-                    if plot_name == 'auc' and not exp.is_multiclass:
-                        plot_path = exp.plot_model(self.model,
-                                                   plot=plot_name,
-                                                   save=True,
-                                                   plot_kwargs={
-                                                       'micro': False,
-                                                       'macro': False,
-                                                       'per_class': False,
-                                                       'binary': True})
-                        plot_paths[plot_name] = plot_path
-                        continue
-
-                    plot_path = exp.plot_model(self.model,
-                                               plot=plot_name, save=True)
-                    plot_paths[plot_name] = plot_path
-                except Exception as e:
-                    LOG.warning(
-                        "Could not generate optional PyCaret plot %s: %s",
-                        plot_name,
-                        e,
-                    )
-                    continue
-            generate_html_report(plot_paths, metrics)
+            plot_paths = self._plot(exp, self.model)
+            generate_html_report(plot_paths, metrics, self.notes)
 
         else:
             exp = ClassificationExperiment()
@@ -134,10 +213,41 @@ class ClassificationEvaluator(PyCaretModelEvaluator):
 
 
 class RegressionEvaluator(PyCaretModelEvaluator):
+    experiment_class = RegressionExperiment
+    plots = ['residuals', 'error', 'cooks',
+             'learning', 'vc', 'manifold',
+             'rfe', 'feature', 'feature_all']
+
+    def _plot(self, exp, model):
+        plot_paths = {}
+        for plot_name in self.plots:
+            try:
+                plot_path = exp.plot_model(model,
+                                           plot=plot_name, save=True)
+                plot_paths[plot_name] = plot_path
+            except Exception as e:
+                LOG.warning(
+                    "Could not generate optional PyCaret plot %s: %s",
+                    plot_name,
+                    e,
+                )
+                continue
+        return plot_paths
+
     def evaluate(self, data_path):
         metrics = None
         plot_paths = {}
         data = pd.read_csv(data_path, engine='python', sep=None)
+        if self.loaded.has_pipeline:
+            predictions, features, y = self._predict_with_pipeline(data)
+            if y is not None:
+                exp = self._evaluation_experiment(features, y)
+                exp.predict_model(self.model)
+                metrics = exp.pull()
+                plot_paths = self._plot(exp, self.model)
+                generate_html_report(plot_paths, metrics, self.notes)
+            return predictions, metrics, plot_paths
+
         if self.target:
             names = data.columns.to_list()
             target_index = int(self.target) - 1
@@ -146,22 +256,8 @@ class RegressionEvaluator(PyCaretModelEvaluator):
             exp.setup(data, target=target_name, test_data=data, index=False)
             predictions = exp.predict_model(self.model)
             metrics = exp.pull()
-            plots = ['residuals', 'error', 'cooks',
-                     'learning', 'vc', 'manifold',
-                     'rfe', 'feature', 'feature_all']
-            for plot_name in plots:
-                try:
-                    plot_path = exp.plot_model(self.model,
-                                               plot=plot_name, save=True)
-                    plot_paths[plot_name] = plot_path
-                except Exception as e:
-                    LOG.warning(
-                        "Could not generate optional PyCaret plot %s: %s",
-                        plot_name,
-                        e,
-                    )
-                    continue
-            generate_html_report(plot_paths, metrics)
+            plot_paths = self._plot(exp, self.model)
+            generate_html_report(plot_paths, metrics, self.notes)
         else:
             exp = RegressionExperiment()
             exp.setup(data, target=None, test_data=data, index=False)
@@ -170,8 +266,12 @@ class RegressionEvaluator(PyCaretModelEvaluator):
         return predictions, metrics, plot_paths
 
 
-def generate_html_report(plots, metrics):
+def generate_html_report(plots, metrics, notes=None):
     """Generate an HTML evaluation report."""
+    notes_html = "".join(
+        f"<p class='report-footnote'><strong>Note:</strong> {n}</p>"
+        for n in (notes or [])
+    )
     plots_html = ""
     for plot_name, plot_path in plots.items():
         encoded_image = encode_image_to_base64(plot_path)
@@ -189,7 +289,8 @@ def generate_html_report(plots, metrics):
         get_html_template()
         + "<h1>Model Evaluation Report</h1>"
         + build_tabbed_html(
-            "<h2>Metrics</h2><div class='table-wrapper'>" + metrics_html + "</div>",
+            "<h2>Metrics</h2>" + notes_html
+            + "<div class='table-wrapper'>" + metrics_html + "</div>",
             "<h2>Plots</h2>" + plots_html,
             None,
             summary_tab_label="Metrics",

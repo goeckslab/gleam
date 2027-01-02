@@ -1,10 +1,7 @@
 import base64
 import logging
-import tempfile
 from pathlib import Path
 
-import h5py
-import joblib
 import numpy as np
 import pandas as pd
 from classification_metrics import (
@@ -14,6 +11,7 @@ from classification_metrics import (
 from explainability_limits import limit_explainability_data
 from feature_help_modal import get_feature_metrics_help_modal
 from feature_importance import FeatureImportanceAnalyzer
+from model_io import pipeline_bytes_from_experiment, write_model_file
 from sklearn.metrics import (
     accuracy_score,
     cohen_kappa_score,
@@ -1325,13 +1323,39 @@ class BaseModelTrainer:
         )
 
     def save_model(self):
+        """Save the model file: bare estimator plus PyCaret's full pipeline.
+
+        The pipeline (training preprocessing + model) lets PyCaret Predictor
+        reproduce training-time preprocessing; see model_io.py for the format.
+        """
         hdf5_path = Path(self.output_dir) / "pycaret_model.h5"
-        with h5py.File(hdf5_path, "w") as f:
-            with tempfile.NamedTemporaryFile(delete=False) as tmp:
-                joblib.dump(self.best_model, tmp.name)
-                tmp.seek(0)
-                model_bytes = tmp.read()
-            f.create_dataset("model", data=np.void(model_bytes))
+        try:
+            pipeline_bytes = pipeline_bytes_from_experiment(
+                self.exp, self.best_model
+            )
+        except Exception as exc:  # keep producing a usable (format 1) file
+            LOG.warning(
+                "Could not serialize the PyCaret pipeline (%s); saving the "
+                "bare estimator only. Predictions from this file will not "
+                "apply training-time preprocessing.",
+                exc,
+            )
+            pipeline_bytes = None
+        try:
+            import pycaret
+
+            pycaret_version = pycaret.__version__
+        except Exception:
+            pycaret_version = "unknown"
+        write_model_file(
+            hdf5_path,
+            self.best_model,
+            pipeline_bytes,
+            task_type=self.task_type,
+            target=self.target,
+            feature_columns=list(self.features_name or []),
+            pycaret_version=pycaret_version,
+        )
 
     def generate_plots(self):
         LOG.info("Generating PyCaret diagnostic pltos")
